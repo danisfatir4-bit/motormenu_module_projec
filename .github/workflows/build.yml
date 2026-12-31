@@ -16,6 +16,7 @@ jobs:
           mkdir -p third_party/zygisk
           git clone --depth 1 https://github.com/topjohnwu/zygisk-module-sample /tmp/zms
           cp /tmp/zms/module/jni/zygisk.hpp third_party/zygisk/zygisk.hpp
+          grep -n "ZYGISK_API_VERSION" third_party/zygisk/zygisk.hpp
           git clone --depth 1 --branch v1.90.4 https://github.com/ocornut/imgui third_party/imgui
 
       - name: Hook arm64 (And64InlineHook sebagai pengganti Dobby)
