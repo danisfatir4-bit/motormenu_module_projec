@@ -17,7 +17,9 @@ jobs:
           git clone --depth 1 https://github.com/topjohnwu/zygisk-module-sample /tmp/zms
           cp /tmp/zms/module/jni/zygisk.hpp third_party/zygisk/zygisk.hpp
           git clone --depth 1 --branch v1.90.4 https://github.com/ocornut/imgui third_party/imgui
-          git clone --depth 1 https://github.com/jmpews/Dobby third_party/Dobby
+          git clone https://github.com/jmpews/Dobby third_party/Dobby
+          git -C third_party/Dobby checkout "$(git -C third_party/Dobby rev-list -n1 --before=2023-06-01 HEAD)"
+          git -C third_party/Dobby log -1 --format='Dobby dipakai: %H (%cd)'
 
       - name: Build + kemas zip modul
         run: |
