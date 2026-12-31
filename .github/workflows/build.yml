@@ -10,35 +10,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Dependensi (zygisk.hpp, ImGui v1.90.4, Dobby)
+      - name: Dependensi (zygisk.hpp, ImGui v1.90.4)
         run: |
           sudo apt-get update && sudo apt-get install -y ninja-build zip
           mkdir -p third_party/zygisk
           git clone --depth 1 https://github.com/topjohnwu/zygisk-module-sample /tmp/zms
           cp /tmp/zms/module/jni/zygisk.hpp third_party/zygisk/zygisk.hpp
           git clone --depth 1 --branch v1.90.4 https://github.com/ocornut/imgui third_party/imgui
-          git clone https://github.com/jmpews/Dobby third_party/Dobby
-          git -C third_party/Dobby checkout "$(git -C third_party/Dobby rev-list -n1 --before=2023-06-01 HEAD)"
-          git -C third_party/Dobby log -1 --format='Dobby dipakai: %H (%cd)'
 
-      - name: Tambal asm Dobby (sintaks Apple ke ELF)
+      - name: Hook arm64 (And64InlineHook sebagai pengganti Dobby)
         run: |
-          SYM='[A-Za-z0-9_.]+(\([A-Za-z0-9_.]+\))?'
-          grep -rlE '@PAGE' third_party/Dobby/source > /tmp/asm_files.txt || true
-          echo "--- file yang ditambal ---"
-          cat /tmp/asm_files.txt
-          while read -r f; do
-            sed -E -i \
-              -e "s/adrp([[:space:]]+[A-Za-z0-9_]+,[[:space:]]*)(${SYM})@PAGE/adrp\1:got:\2/" \
-              -e "s/add[[:space:]]+([A-Za-z0-9_]+),[[:space:]]*([A-Za-z0-9_]+),[[:space:]]*(${SYM})@PAGEOFF/ldr \1, [\2, :got_lo12:\3]/" \
-              "$f"
-          done < /tmp/asm_files.txt
-          echo "--- hasil tambalan ---"
-          while read -r f; do grep -nE ':got:|:got_lo12:' "$f" || true; done < /tmp/asm_files.txt
-          echo "--- sisa @PAGE (harus kosong) ---"
-          if grep -rnE '@(PAGE|GOTPAGE)' third_party/Dobby/source; then
-            echo "Masih ada @PAGE yang belum tertambal"; exit 1
-          fi
+          git clone --depth 1 https://github.com/Rprop/And64InlineHook /tmp/a64
+          ls -la /tmp/a64
+          mkdir -p third_party/Dobby/include
+          cp /tmp/a64/And64InlineHook.cpp third_party/Dobby/
+          cp /tmp/a64/And64InlineHook.hpp third_party/Dobby/include/
+          grep -n "A64HookFunction" third_party/Dobby/include/And64InlineHook.hpp
+          cat > third_party/Dobby/include/dobby.h <<'EOF'
+          #pragma once
+          // Pembungkus: API DobbyHook() yang dipakai proyek, diimplementasi dengan And64InlineHook (arm64).
+          #include <stdint.h>
+          #include "And64InlineHook.hpp"
+          static inline int DobbyHook(void* address, void* replace, void** origin) {
+            void* trampoline = nullptr;
+            A64HookFunction(address, replace, &trampoline);
+            if (origin) *origin = trampoline;
+            return trampoline ? 0 : -1;
+          }
+          EOF
+          cat > third_party/Dobby/CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.22)
+          project(dobby_shim C CXX)
+          add_library(dobby STATIC And64InlineHook.cpp)
+          target_include_directories(dobby PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+          target_compile_options(dobby PRIVATE -w)
+          set_target_properties(dobby PROPERTIES CXX_STANDARD 14 CXX_STANDARD_REQUIRED ON POSITION_INDEPENDENT_CODE ON)
+          EOF
 
       - name: Build + kemas zip modul
         run: |
