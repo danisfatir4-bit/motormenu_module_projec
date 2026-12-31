@@ -23,14 +23,22 @@ jobs:
 
       - name: Tambal asm Dobby (sintaks Apple ke ELF)
         run: |
-          grep -rlE '@PAGE' third_party/Dobby/source | tee /tmp/asm_files.txt
-          xargs -r -a /tmp/asm_files.txt sed -E -i \
-            -e 's/adrp([[:space:]]+[xw][0-9]+,[[:space:]]*)([A-Za-z0-9_.]+)@PAGE/adrp\1:got:\2/' \
-            -e 's/add[[:space:]]+([xw][0-9]+),[[:space:]]*([xw][0-9]+),[[:space:]]*([A-Za-z0-9_.]+)@PAGEOFF/ldr \1, [\2, :got_lo12:\3]/'
-          echo "--- sisa @PAGE (harus kosong) ---"
-          grep -rnE '@(PAGE|GOTPAGE)' third_party/Dobby/source || true
+          SYM='[A-Za-z0-9_.]+(\([A-Za-z0-9_.]+\))?'
+          grep -rlE '@PAGE' third_party/Dobby/source > /tmp/asm_files.txt || true
+          echo "--- file yang ditambal ---"
+          cat /tmp/asm_files.txt
+          while read -r f; do
+            sed -E -i \
+              -e "s/adrp([[:space:]]+[A-Za-z0-9_]+,[[:space:]]*)(${SYM})@PAGE/adrp\1:got:\2/" \
+              -e "s/add[[:space:]]+([A-Za-z0-9_]+),[[:space:]]*([A-Za-z0-9_]+),[[:space:]]*(${SYM})@PAGEOFF/ldr \1, [\2, :got_lo12:\3]/" \
+              "$f"
+          done < /tmp/asm_files.txt
           echo "--- hasil tambalan ---"
-          xargs -r -a /tmp/asm_files.txt grep -nE ':got:|:got_lo12:'
+          while read -r f; do grep -nE ':got:|:got_lo12:' "$f" || true; done < /tmp/asm_files.txt
+          echo "--- sisa @PAGE (harus kosong) ---"
+          if grep -rnE '@(PAGE|GOTPAGE)' third_party/Dobby/source; then
+            echo "Masih ada @PAGE yang belum tertambal"; exit 1
+          fi
 
       - name: Build + kemas zip modul
         run: |
