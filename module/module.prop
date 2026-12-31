@@ -1,0 +1,6 @@
+id=motormenu_zygisk
+name=Motor Mod Menu (Zygisk)
+version=v0.1
+versionCode=1
+author=Hacking Everything
+description=Mod menu ImGui untuk game motor Unity IL2CPP (Zygisk). Isi GAME_PACKAGE di GameConfig.h sebelum build.
